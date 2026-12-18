@@ -1,7 +1,7 @@
 /* Service worker de Control de gastos: guarda la app para abrirla sin conexión.
    Protección: si el sitio deja de existir o responde con error (404, 500…), se sigue usando
    la copia guardada en el teléfono en lugar de mostrar una página de error. */
-var VERSION = "gastos-v20";
+var VERSION = "gastos-v21";
 var SHELL = ["./", "index.html", "manifest.webmanifest", "css/styles.css", "js/app.js", "js/logic.js", "js/store.js", "js/firebase-config.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 var EXTERNOS = "gastos-externos";
