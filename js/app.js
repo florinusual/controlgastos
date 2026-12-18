@@ -445,7 +445,10 @@ function sheetDebMes(id) {
         <span class="amt ${e > 0 ? 'in' : 'out'}">${e > 0 ? '+' : '−'}${money(Math.abs(e))}</span></button></li>`; }).join('')}</ul>`
       : '<p class="meta">Sin movimientos con esta tarjeta en este mes.</p>'}
     <p class="meta" style="margin-top:10px">Toca un movimiento para editarlo.</p>
-    <button class="btn primary block" style="margin-top:14px" data-act="trNuevo" data-id="${esc(deb.id)}">⇄ Mov interbancario</button>
+    <div class="grid2" style="margin-top:14px">
+      <button class="btn deb-in" data-act="dmNuevo" data-t="ingreso" data-id="${esc(deb.id)}">＋ Entrada</button>
+      <button class="btn deb-out" data-act="dmNuevo" data-t="gasto" data-id="${esc(deb.id)}">− Salida</button></div>
+    <button class="btn primary block" style="margin-top:8px" data-act="trNuevo" data-id="${esc(deb.id)}">⇄ Mov interbancario</button>
     <button class="btn ghost block" style="margin-top:8px" data-act="editDeb" data-id="${esc(deb.id)}">Editar tarjeta de débito</button>`;
 }
 function sheetDeb() {
@@ -564,6 +567,47 @@ function guardarTransfer() {
   toast(`${t.id ? 'Cambios guardados' : 'Movimiento anotado'}: ${money(mov.monto)} ${mov.metodo}`);
   volverDeTransfer();
 }
+/* Entrada / Salida anotada desde una tarjeta de débito (la tarjeta va fija). */
+function sheetDebMov() {
+  const t = ui.dmEdit, deb = D.debito[t.debId];
+  const saldo = deb ? saldoDebito(deb).saldo : 0;
+  return `<form id="dmForm" class="stack" autocomplete="off">
+    <div class="modal-head"><div style="min-width:0"><span class="label">${t.id ? 'Editar' : 'Nueva'} · ${esc(deb?.nombre || 'Tarjeta de débito')}</span>
+      <h2 style="margin:2px 0 0">${t.tipo === 'ingreso' ? '＋ Entrada' : '− Salida'}</h2></div>
+      <button type="button" class="btn ghost sm" data-act="dmCancelar">Cancelar</button></div>
+    <div class="seg" role="group" aria-label="Tipo de movimiento" style="margin:0">
+      <button type="button" class="out" data-act="dmTipo" data-t="gasto" aria-pressed="${t.tipo !== 'ingreso'}">Salida</button>
+      <button type="button" class="in" data-act="dmTipo" data-t="ingreso" aria-pressed="${t.tipo === 'ingreso'}">Entrada</button></div>
+    <label class="field" for="dm-monto"><span class="label">Monto</span><input id="dm-monto" class="amount" inputmode="decimal" data-dm="monto" value="${esc(t.monto)}" placeholder="0.00"></label>
+    <label class="field" for="dm-concepto"><span class="label">${t.tipo === 'ingreso' ? '¿De qué?' : '¿En qué?'}</span><input id="dm-concepto" data-dm="concepto" maxlength="80" value="${esc(t.concepto)}" placeholder="${t.tipo === 'ingreso' ? 'Ej. quincena, depósito, reembolso' : 'Ej. súper, gasolina, farmacia'}"></label>
+    <div class="grid2"><label class="field" for="dm-fecha"><span class="label">Fecha</span><input id="dm-fecha" type="date" data-dm="fecha" value="${esc(t.fecha)}"></label>
+      <label class="field" for="dm-hora"><span class="label">Hora</span><input id="dm-hora" type="time" data-dm="hora" value="${esc(t.hora)}"></label></div>
+    <p class="pago-nota">${t.tipo === 'ingreso' ? 'Se suma al saldo de' : 'Se resta del saldo de'} ${esc(deb?.nombre || 'la tarjeta')}. Saldo actual: ${money(saldo)}.</p>
+    <p class="msg" id="dmMsg" role="alert" style="color:var(--bad)">${esc(t.msg || '')}</p>
+    <button class="btn primary block" type="submit">${t.id ? 'Guardar cambios' : t.tipo === 'ingreso' ? 'Anotar entrada' : 'Anotar salida'}</button>
+    ${t.id ? `<button type="button" class="btn danger block" data-act="dmBorrar">${ui.armed === 'dm' ? 'Confirmar: borrar movimiento' : 'Borrar movimiento'}</button>` : ''}
+  </form>`;
+}
+function abrirDebMov(datos, volver) {
+  ui.dmEdit = { id: null, tipo: 'gasto', monto: '', concepto: '', fecha: todayISO(), hora: ahora(), msg: '', volver: volver || null, ...datos };
+  ui.sheet = 'dmx'; ui.armed = null; renderSheet(); $('#dm-monto')?.focus();
+}
+function guardarDebMov() {
+  const t = ui.dmEdit, deb = D.debito[t.debId], monto = parseMonto(t.monto);
+  const error = (x) => { t.msg = x; const e = $('#dmMsg'); if (e) e.textContent = x; };
+  if (!deb) return error('Esta tarjeta de débito ya no existe.');
+  if (!(monto > 0)) return error('Escribe un monto mayor que cero, por ejemplo 125.50.');
+  const mov = { tipo: t.tipo === 'ingreso' ? 'ingreso' : 'gasto', monto: round2(monto), concepto: String(t.concepto || '').trim(),
+    metodo: deb.nombre, cardId: null, debitoId: deb.id, pagoTarjeta: null, fecha: t.fecha || todayISO(), hora: t.hora || '' };
+  put('movs', t.id || null, t.id ? mov : { ...mov, anotado: false, creado: Date.now() }).catch(() => {});
+  toast(`${mov.tipo === 'ingreso' ? 'Entrada' : 'Salida'} de ${money(mov.monto)} ${mov.tipo === 'ingreso' ? 'sumada a' : 'restada de'} ${deb.nombre}. Saldo: ${money(saldoDebito(deb).saldo)}`);
+  volverDeDebMov();
+}
+function volverDeDebMov() {
+  const v = ui.dmEdit?.volver;
+  ui.dmEdit = null; ui.armed = null;
+  if (v) { ui.sheet = v; renderSheet(); } else { cerrarSheet(); render(); }
+}
 function volverDeTransfer() {
   const v = ui.trEdit?.volver;
   ui.trEdit = null; ui.armed = null;
@@ -670,6 +714,7 @@ function renderSheet() {
   if (ui.sheet === 'cuenta') s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Cuenta y sincronización"><div class="grab"></div>${sheetCuenta()}</div>`;
   if (ui.sheet.startsWith('tcm:')) s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Tarjeta de crédito">${sheetTC(ui.sheet.slice(4))}</div>`;
   if (ui.sheet.startsWith('debm:')) s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Tarjeta de débito">${sheetDebMes(ui.sheet.slice(5))}</div>`;
+  if (ui.sheet === 'dmx') s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Movimiento de débito">${sheetDebMov()}</div>`;
   if (ui.sheet === 'trx') s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Mov interbancario">${sheetTransfer()}</div>`;
   if (ui.sheet === 'deb') s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Tarjeta de débito"><div class="grab"></div>${sheetDeb()}</div>`;
   if (ui.sheet === 'card') s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Tarjeta"><div class="grab"></div>${sheetCard()}</div>`;
@@ -741,6 +786,7 @@ document.addEventListener('input', (ev) => {
     ui.draft[el.dataset.draft] = el.value;
   }
   if (el.dataset.df && ui.debEdit) ui.debEdit[el.dataset.df] = el.value;
+  if (el.dataset.dm && ui.dmEdit) { ui.dmEdit[el.dataset.dm] = el.value; if (ui.dmEdit.msg) { ui.dmEdit.msg = ''; const e = $('#dmMsg'); if (e) e.textContent = ''; } }
   if (el.dataset.tr && ui.trEdit) { ui.trEdit[el.dataset.tr] = el.value; if (ui.trEdit.msg) { ui.trEdit.msg = ''; const e = $('#trMsg'); if (e) e.textContent = ''; } }
   if (el.dataset.cf && ui.cardEdit) {
     ui.cardEdit[el.dataset.cf] = el.value;
@@ -842,6 +888,7 @@ document.addEventListener('submit', async (ev) => {
   if (f.id === 'cardForm') guardarCard();
   if (f.id === 'debForm') guardarDeb();
   if (f.id === 'trForm') guardarTransfer();
+  if (f.id === 'dmForm') guardarDebMov();
 });
 
 async function guardarCard() {
@@ -866,7 +913,7 @@ async function guardarCard() {
 }
 
 function irTab(t) { ui.tab = t; ui.armed = null; guardar('cg-tab', t); render(); window.scrollTo(0, 0); }
-const esModal = () => !!ui.sheet && (/^(tcm|debm):/.test(ui.sheet) || ui.sheet === 'trx');
+const esModal = () => !!ui.sheet && (/^(tcm|debm):/.test(ui.sheet) || ui.sheet === 'trx' || ui.sheet === 'dmx');
 function cerrarSheet() { ui.sheet = null; ui.cardEdit = null; ui.debEdit = null; ui.armed = null; renderSheet(); }
 function armar(key) {
   ui.armed = key; render();
@@ -926,6 +973,12 @@ document.addEventListener('click', async (ev) => {
       break;
     case 'history': if (esModal()) document.activeElement?.blur?.(); ui.sheet = 'hist:' + el.dataset.card; renderSheet(); break;
     case 'closeSheet': cerrarSheet(); break;
+    case 'dmNuevo': abrirDebMov({ tipo: el.dataset.t, debId: el.dataset.id }, 'debm:' + el.dataset.id); break;
+    case 'dmTipo': ui.dmEdit.tipo = el.dataset.t; renderSheet(); break;
+    case 'dmCancelar': volverDeDebMov(); break;
+    case 'dmBorrar':
+      if (ui.armed !== 'dm') { ui.armed = 'dm'; renderSheet(); break; }
+      del('movs', ui.dmEdit.id); toast('Movimiento borrado'); volverDeDebMov(); break;
     case 'trNuevo': abrirTransfer({ origen: 'deb:' + el.dataset.id }, 'debm:' + el.dataset.id); break;
     case 'trCancelar': volverDeTransfer(); break;
     case 'trBorrar':
@@ -963,6 +1016,10 @@ document.addEventListener('click', async (ev) => {
       const m = D.movs[el.dataset.id];
       if (!m) break;
       if (m.tipo === 'transfer') { abrirTransfer(transferDeMov(m), ui.sheet && esModal() ? ui.sheet : null); break; }
+      if (m.debitoId && D.debito[m.debitoId] && /^debm:/.test(ui.sheet || '')) {
+        abrirDebMov({ id: m.id, tipo: m.tipo === 'ingreso' ? 'ingreso' : 'gasto', monto: String(m.monto), concepto: m.concepto || '', fecha: m.fecha, hora: m.hora || '', debId: m.debitoId }, ui.sheet);
+        break;
+      }
       cerrarSheet(); ui.tab = 'movimientos'; guardar('cg-tab', 'movimientos'); ui.movMsg = '';
       ui.editMov = m.id; ui.draft = { tipo: m.tipo || 'gasto', monto: String(m.monto), concepto: m.concepto || '', ...pagoDeMov(m), origen: m.origen || '', destino: m.destino || '', pagoTarjeta: m.pagoTarjeta || null, fecha: m.fecha, hora: m.hora || '' };
       render(); window.scrollTo(0, 0); $('#m-monto')?.focus({ preventScroll: true }); break;

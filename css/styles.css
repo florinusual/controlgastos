@@ -383,3 +383,7 @@ body.bloqueado { overflow: hidden; }
 .cc-candado svg { width: max(14px, 9cqi); height: max(14px, 9cqi); }
 .cc-info > span.cc-movs { font-family: var(--body); font-size: 12px; }
 .it.it--sin { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* botones de entrada / salida en la ventana de débito */
+.btn.deb-in { background: var(--grass-soft); color: var(--grass-ink); }
+.btn.deb-out { background: var(--bad-soft); color: var(--bad); }
