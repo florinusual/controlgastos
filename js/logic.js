@@ -72,6 +72,19 @@ export function previousPayday(fecha) {
 /** Quincenas en las que se separa el pago de un corte. */
 export function quincenasFor(card, mes) {
   const { corte, limite } = cycleDates(card, mes);
+  // Pago a mes corriente (por ejemplo, domiciliado): se separa en las dos quincenas
+  // que llegan hasta el día de corte, no en las que caen entre el corte y el límite.
+  if (card.separar === 'antes') {
+    const fechas = [];
+    let ref = addDayISO(corte, 1); // incluye la quincena que cae justo el día de corte
+    while (fechas.length < 2) {
+      const prev = previousPayday(ref);
+      if (!prev) break;
+      fechas.unshift(prev);
+      ref = prev;
+    }
+    return { fechas, aviso: null };
+  }
   const dentro = paydaysBetween(corte, limite);
   if (dentro.length >= 2) return { fechas: dentro.slice(0, 2), aviso: null };
   // Si solo cae una quincena (o ninguna) en el rango, se completa con la(s) quincena(s)

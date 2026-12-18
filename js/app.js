@@ -735,6 +735,11 @@ function sheetCard() {
       <label class="field" for="f-pago"><span class="label">Día límite de pago</span><input id="f-pago" data-cf="diaPago" type="number" min="1" max="31" value="${esc(c.diaPago)}"></label></div>
       <label class="field" for="f-mes"><span class="label">Mes del primer corte</span><input id="f-mes" data-cf="mesInicial" type="month" value="${esc(c.mesInicial)}"></label>
       <label class="field" for="f-deuda"><span class="label">Deuda en ese corte</span><input id="f-deuda" data-cf="deudaInicial" inputmode="decimal" value="${esc(c.deudaInicial)}" placeholder="0.00"></label>
+    <div class="field"><span class="label">¿Cuándo separas el pago?</span>
+      <div class="seg" role="group" aria-label="Cuándo separas el pago" style="margin:0">
+        <button type="button" data-act="separar" data-v="despues" aria-pressed="${c.separar !== 'antes'}">Después del corte</button>
+        <button type="button" data-act="separar" data-v="antes" aria-pressed="${c.separar === 'antes'}">Antes del corte</button></div>
+      <span class="meta">${c.separar === 'antes' ? 'Mes corriente: apartas en las dos quincenas que llegan hasta el corte (por ejemplo, un pago domiciliado).' : 'Apartas en las quincenas entre el corte y la fecha límite de pago.'}</span></div>
     <div class="field"><span class="label">Color</span><div class="swatches">${COLORES.map((col) => `<button type="button" class="sw" style="background:${col}" data-act="color" data-c="${col}" aria-pressed="${c.color === col}" aria-label="Color ${col}"></button>`).join('')}</div></div>
     <p class="hint" id="cardPreview">${esc(previewCard(c))}</p>
     <p class="msg" id="cardMsg" role="alert" style="color:var(--bad)"></p>
@@ -746,7 +751,7 @@ function previewCard(c) {
   const dc = Number(c.diaCorte), dp = Number(c.diaPago);
   if (!(dc >= 1 && dc <= 31 && dp >= 1 && dp <= 31) || dc === dp) return 'Escribe los días de corte y de pago para ver en qué quincenas separas.';
   const mes = c.mesInicial || ui.mes;
-  const r = computeCard({ id: '_', diaCorte: dc, diaPago: dp, mesInicial: mes, deudaInicial: 0 }, {}, mes)[0];
+  const r = computeCard({ id: '_', diaCorte: dc, diaPago: dp, mesInicial: mes, deudaInicial: 0, separar: c.separar === 'antes' ? 'antes' : undefined }, {}, mes)[0];
   return `Corte ${fechaCorta(r.corte)} → pago ${fechaCorta(r.limite)}. Separas en: ${r.quincenas.map((q) => fechaCorta(q.fecha)).join(' y ')}.`;
 }
 function sheetHist(id) {
@@ -900,7 +905,7 @@ async function guardarCard() {
   const c = ui.cardEdit, msg = $('#cardMsg');
   const card = {
     nombre: String(c.nombre).trim(), diaCorte: Number(c.diaCorte), diaPago: Number(c.diaPago),
-    deudaInicial: round2(Number.isFinite(parseMonto(c.deudaInicial)) ? parseMonto(c.deudaInicial) : 0), mesInicial: c.mesInicial, color: c.color || COLORES[0],
+    deudaInicial: round2(Number.isFinite(parseMonto(c.deudaInicial)) ? parseMonto(c.deudaInicial) : 0), mesInicial: c.mesInicial, color: c.color || COLORES[0], separar: c.separar === 'antes' ? 'antes' : 'despues',
   };
   if (!card.nombre) { msg.textContent = 'Escribe el nombre de la tarjeta.'; return; }
   if (!(card.diaCorte >= 1 && card.diaCorte <= 31 && card.diaPago >= 1 && card.diaPago <= 31)) { msg.textContent = 'Los días de corte y de pago van del 1 al 31.'; return; }
@@ -968,6 +973,7 @@ document.addEventListener('click', async (ev) => {
       ui.sheet = 'card'; ui.armed = null; renderSheet(); $('#f-nombre')?.focus(); break;
     case 'editCard': if (esModal()) document.activeElement?.blur?.(); ui.cardEdit = { ...D.cards[el.dataset.card] }; ui.sheet = 'card'; ui.armed = null; renderSheet(); break;
     case 'color': ui.cardEdit.color = el.dataset.c; renderSheet(); break;
+    case 'separar': ui.cardEdit.separar = el.dataset.v; renderSheet(); break;
     case 'delCard':
       if (ui.armed !== 'card') { ui.armed = 'card'; renderSheet(); break; }
       try {
