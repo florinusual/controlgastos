@@ -107,8 +107,9 @@ export function splitPago(pago, n) {
 export function comprasDe(card, mes, movs = []) {
   const desde = cycleDates(card, addMonths(mes, -1)).corte;
   const { corte } = cycleDates(card, mes);
-  const lista = movs.filter((m) => m.tipo !== 'ingreso' && !m.pagoTarjeta && m.cardId === card.id && m.fecha > desde && m.fecha <= corte);
-  return { n: lista.length, total: round2(lista.reduce((t, m) => t + (Number(m.monto) || 0), 0)) };
+  const lista = movs.filter((m) => m.tipo !== 'ingreso' && m.tipo !== 'transfer' && !m.pagoTarjeta && m.cardId === card.id && m.fecha > desde && m.fecha <= corte);
+  lista.sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+  return { n: lista.length, total: round2(lista.reduce((t, m) => t + (Number(m.monto) || 0), 0)), lista, desde, corte };
 }
 
 export function computeCard(card, periodos, hastaMes, hoy = todayISO(), movs = []) {
