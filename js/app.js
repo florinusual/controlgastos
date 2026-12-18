@@ -479,11 +479,10 @@ async function guardarDeb() {
 
 /* Desplegable "¿De dónde lo pagaste?": efectivo, tarjetas de crédito o de débito. */
 function opcionesPago(d) {
-  const tc = cards(), db = debitos();
+  const tc = cards();
   const sel = (v) => (d.pago === v ? ' selected' : '');
   let h = `<option value="efectivo"${sel('efectivo')}>Efectivo (no afecta tarjetas)</option>`;
   if (d.tipo !== 'ingreso' && tc.length) h += `<optgroup label="Tarjetas de crédito">${tc.map((c) => `<option value="tc:${esc(c.id)}"${sel('tc:' + c.id)}>${esc(c.nombre)}</option>`).join('')}</optgroup>`;
-  if (db.length) h += `<optgroup label="Tarjetas de débito">${db.map((c) => `<option value="deb:${esc(c.id)}"${sel('deb:' + c.id)}>${esc(c.nombre)}</option>`).join('')}</optgroup>`;
   if (d.pago === 'viejo') h += `<option value="viejo" selected>${esc(d.metodoViejo)} (anotado antes)</option>`;
   return h;
 }
@@ -618,6 +617,7 @@ function volverDeTransfer() {
 function vMovimientos() {
   const d = ui.draft;
   if (d.tipo === 'transfer') d.tipo = 'gasto';
+  if (!ui.editMov && String(d.pago || '').startsWith('deb:')) d.pago = 'efectivo';
   let h = `<h1>Movimientos</h1>
     <form class="card stack" id="movForm" autocomplete="off">
       ${ui.editMov ? '<div class="editing"><span>Editando apunte</span><button type="button" class="link" data-act="movCancel">Cancelar</button></div>' : ''}
@@ -714,6 +714,11 @@ function renderSheet() {
   if (ui.sheet === 'cuenta') s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Cuenta y sincronización"><div class="grab"></div>${sheetCuenta()}</div>`;
   if (ui.sheet.startsWith('tcm:')) s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Tarjeta de crédito">${sheetTC(ui.sheet.slice(4))}</div>`;
   if (ui.sheet.startsWith('debm:')) s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Tarjeta de débito">${sheetDebMes(ui.sheet.slice(5))}</div>`;
+  if (ui.sheet === 'superPago') s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="¿Con qué pagaste?"><div class="grab"></div>
+    <div class="row spread"><h2 style="margin:0">¿Con qué pagaste en ${esc(ui.tienda)}?</h2><button type="button" class="x" data-act="closeSheet" aria-label="Cerrar">×</button></div>
+    <p class="sub" style="margin:6px 0 12px">Con débito se resta del saldo de esa tarjeta. Efectivo o crédito se anotan en Movimientos.</p>
+    <div class="stack">${debitos().map((d) => `<button class="btn ghost block" data-act="superPagoDeb" data-id="${esc(d.id)}">Débito · ${esc(d.nombre)}</button>`).join('')}
+      <button class="btn block" data-act="superPagoMov">Efectivo o tarjeta de crédito</button></div></div>`;
   if (ui.sheet === 'dmx') s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Movimiento de débito">${sheetDebMov()}</div>`;
   if (ui.sheet === 'trx') s.innerHTML = `<div class="panel modal" role="dialog" aria-modal="true" aria-label="Mov interbancario">${sheetTransfer()}</div>`;
   if (ui.sheet === 'deb') s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Tarjeta de débito"><div class="grab"></div>${sheetDeb()}</div>`;
@@ -1009,6 +1014,10 @@ document.addEventListener('click', async (ev) => {
     case 'movEdit': {
       const m = D.movs[id];
       if (m?.tipo === 'transfer') { abrirTransfer(transferDeMov(m), null); break; }
+      if (m?.debitoId && D.debito[m.debitoId]) {
+        abrirDebMov({ id: m.id, tipo: m.tipo === 'ingreso' ? 'ingreso' : 'gasto', monto: String(m.monto), concepto: m.concepto || '', fecha: m.fecha, hora: m.hora || '', debId: m.debitoId }, null);
+        break;
+      }
       ui.editMov = id; ui.draft = { tipo: m.tipo || 'gasto', monto: String(m.monto), concepto: m.concepto || '', ...pagoDeMov(m), origen: m.origen || '', destino: m.destino || '', pagoTarjeta: m.pagoTarjeta || null, fecha: m.fecha, hora: m.hora || '' };
       render(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('#m-monto')?.focus({ preventScroll: true }); break;
     }
@@ -1038,8 +1047,15 @@ document.addEventListener('click', async (ev) => {
       break;
     }
     case 'superPagar':
+      if (debitos().length) { ui.sheet = 'superPago'; ui.armed = null; renderSheet(); break; }
+      // sin tarjetas de débito: directo a Movimientos (efectivo o crédito)
+      // falls through
+    case 'superPagoMov':
+      if (ui.sheet === 'superPago') cerrarSheet();
       ui.editMov = null; ui.draft = nuevoDraft({ concepto: ui.tienda === 'Otros' ? 'Súper' : `Súper ${ui.tienda}` });
       irTab('movimientos'); $('#m-monto')?.focus(); avisoMov(`Escribe el total que pagaste en ${ui.tienda} y de dónde lo pagaste.`); break;
+    case 'superPagoDeb':
+      abrirDebMov({ tipo: 'gasto', debId: el.dataset.id, concepto: ui.tienda === 'Otros' ? 'Súper' : `Súper ${ui.tienda}` }, null); break;
     default: break;
   }
 });
