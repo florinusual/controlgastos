@@ -32,7 +32,7 @@ function parseMonto(raw) {
 const D = { cards: {}, periodos: {}, movs: {}, super: {}, debito: {} };
 const hoy0 = todayISO();
 const ui = {
-  tab: leer('cg-tab') || 'tarjetas',
+  tab: ['tarjetas', 'debito', 'quincenas', 'movimientos'].includes(leer('cg-tab')) ? leer('cg-tab') : 'tarjetas',
   mes: hoy0.slice(0, 7),
   payday: nextPayday(hoy0),
   mesMov: todayISO().slice(0, 7),
@@ -98,7 +98,7 @@ function render() {
   $('#qDot').hidden = !pendQ;
 
   v.innerHTML = avisoSesion() + (ui.error ? `<div class="note err">${esc(ui.error)}</div>` : '') +
-    ({ tarjetas: vTarjetas, debito: vDebito, quincenas: vQuincenas, movimientos: vMovimientos, super: vSuper })[ui.tab]();
+    ({ tarjetas: vTarjetas, debito: vDebito, quincenas: vQuincenas, movimientos: vMovimientos })[ui.tab]();
   if (ui.sheet && !$('#sheet .panel')) renderSheet();
   else if (esModal()) { const pn = $('#sheet .panel'); const y = pn ? pn.scrollTop : 0; renderSheet(); const n = $('#sheet .panel'); if (n) n.scrollTop = y; }
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
@@ -135,7 +135,7 @@ function avisoSesion() {
 function sheetCuenta() {
   const u = store.user, { color, txt } = textoSync();
   const k = store.conteos();
-  const filas = [['cards', 'Tarjetas de crédito'], ['debito', 'Tarjetas de débito'], ['periodos', 'Cortes registrados'], ['movs', 'Movimientos'], ['super', 'Lista del súper']];
+  const filas = [['cards', 'Tarjetas de crédito'], ['debito', 'Tarjetas de débito'], ['periodos', 'Cortes registrados'], ['movs', 'Movimientos']];
   return `<div class="row spread"><h2 style="margin:0">Cuenta y sincronización</h2><button type="button" class="x" data-act="closeSheet" aria-label="Cerrar">×</button></div>
     <div class="cuenta-estado"><i class="dot ${color}" aria-hidden="true"></i><b>${esc(txt)}</b></div>
     <p class="sub" style="margin:4px 0 14px">${u ? `Cuenta de Google: <b>${esc(u.name || '')}</b>${u.email && u.email !== u.name ? ` · ${esc(u.email)}` : ''}` : 'No has iniciado sesión: tus datos solo están en este teléfono.'}

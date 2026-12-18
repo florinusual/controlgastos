@@ -186,7 +186,7 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 18.5px; margin: 0
 .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* barra de pestañas */
-#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--black); display: grid; grid-template-columns: repeat(5, 1fr);
+#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--black); display: grid; grid-template-columns: repeat(4, 1fr);
   padding: 6px max(10px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-right, 0px)); }
 #tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; font-size: 9.5px; font-weight: 700; color: #9AA59D; border-radius: 12px; position: relative; }
 #tabs button[aria-current="page"] { color: #9BDB6E; }
